@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPEC-01 // Windowing & Spectral Leakage Bench</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="model-tag">SPEC-01</span>
+            <h1>Windowing &amp; Spectral Leakage Analyzer</h1>
+        </div>
+        <div class="preset-strip" role="group" aria-label="Reference setups">
+            <span class="strip-label">SETUPS</span>
+            <button type="button" class="setup-btn" data-preset="coherent">Coherent Lock</button>
+            <button type="button" class="setup-btn" data-preset="leakage">Half-Bin Leakage</button>
+            <button type="button" class="setup-btn" data-preset="twotone">Two-Tone Masking</button>
+            <button type="button" class="setup-btn" data-preset="zeropad">8x Zero-Pad</button>
+        </div>
+    </header>
+
+    <div class="workbench">
+        <aside class="control-rail" aria-label="Signal and window parameters">
+            <section class="rail-section">
+                <h2 class="rail-heading">Input Source</h2>
+                <div class="field">
+                    <label for="signal-type">Waveform</label>
+                    <select id="signal-type">
+                        <option value="sine">Single Tone — sin(2&#960;f&#8320;t)</option>
+                        <option value="two_tone">Two-Tone (0 dB + -32 dB @ +18 Hz)</option>
+                        <option value="square">Square Wave (Odd Harmonics)</option>
+                        <option value="multi_tone">3-Tone Composite</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <div class="field-head">
+                        <label for="freq-input">Tone Frequency f&#8320;</label>
+                        <span class="unit-tag">Hz</span>
+                    </div>
+                    <div class="input-pair">
+                        <input type="range" id="freq-slider" min="5" max="200" step="0.5" value="50">
+                        <input type="number" id="freq-input" min="1" max="450" step="0.5" value="50">
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="fs-select">Sample Rate f&#8347;</label>
+                    <select id="fs-select">
+                        <option value="500">500 Hz</option>
+                        <option value="1000" selected>1000 Hz</option>
+                        <option value="2000">2000 Hz</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="rail-section">
+                <h2 class="rail-heading">Window &amp; Capture</h2>
+                <div class="field">
+                    <div class="field-head">
+                        <label for="duration-input">Capture Duration T</label>
+                        <span class="unit-tag">sec</span>
+                    </div>
+                    <div class="input-pair">
+                        <input type="range" id="duration-slider" min="0.05" max="1.0" step="0.005" value="0.21">
+                        <input type="number" id="duration-input" min="0.02" max="2.0" step="0.005" value="0.21">
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="window-type">CH1 Primary Window</label>
+                    <select id="window-type">
+                        <option value="rectangular">Rectangular (Uniform)</option>
+                        <option value="hann" selected>Hann</option>
+                        <option value="hamming">Hamming</option>
+                        <option value="blackman">Blackman</option>
+                        <option value="flattop">Flat-Top</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="compare-window">CH2 Reference Overlay</label>
+                    <select id="compare-window">
+                        <option value="none">Off</option>
+                        <option value="rectangular" selected>Rectangular (Uniform)</option>
+                        <option value="hann">Hann</option>
+                        <option value="hamming">Hamming</option>
+                        <option value="blackman">Blackman</option>
+                        <option value="flattop">Flat-Top</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="rail-section">
+                <h2 class="rail-heading">FFT Display</h2>
+                <div class="field">
+                    <label for="zeropad-select">Zero-Padding (DTFT Interp.)</label>
+                    <select id="zeropad-select">
+                        <option value="1" selected>1x — Exact N-pt DFT</option>
+                        <option value="2">2x</option>
+                        <option value="4">4x</option>
+                        <option value="8">8x</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="scale-select">Magnitude Scale</label>
+                    <select id="scale-select">
+                        <option value="db" selected>Logarithmic (dB)</option>
+                        <option value="linear">Linear (V/V)</option>
+                    </select>
+                </div>
+            </section>
+
+            <footer class="rail-footer">
+                Bluestein exact-N FFT &middot; Coherent gain normalized
+            </footer>
+        </aside>
+
+        <main class="measurement-stage">
+            <section class="telemetry-bar" aria-label="Live measurements">
+                <div class="readout">
+                    <span class="readout-key">SAMPLES / FFT</span>
+                    <span class="readout-val" id="metric-n">210 / 210</span>
+                </div>
+                <div class="readout">
+                    <span class="readout-key">CYCLES (k = f&#8320;&middot;T)</span>
+                    <span class="readout-val" id="metric-cycles">10.500</span>
+                </div>
+                <div class="readout">
+                    <span class="readout-key">BIN ALIGNMENT</span>
+                    <span class="readout-status" id="metric-status">NON-COHERENT</span>
+                </div>
+                <div class="readout">
+                    <span class="readout-key">CH1 PSLL</span>
+                    <span class="readout-val" id="metric-psll">-31.5 dB</span>
+                </div>
+                <div class="readout">
+                    <span class="readout-key">LEAKED POWER</span>
+                    <span class="readout-val" id="metric-leakage">0.00%</span>
+                </div>
+            </section>
+
+            <section class="plot-bay">
+                <div class="bay-header">
+                    <span class="bay-id">TRACE A</span>
+                    <span class="bay-title">Time Domain — Capture &amp; Window Envelope</span>
+                </div>
+                <div id="time-plot" class="plot-canvas"></div>
+            </section>
+
+            <section class="plot-bay">
+                <div class="bay-header">
+                    <span class="bay-id">TRACE B</span>
+                    <span class="bay-title">Frequency Domain — Single-Sided Magnitude Spectrum</span>
+                </div>
+                <div id="freq-plot" class="plot-canvas"></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="dsp.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
